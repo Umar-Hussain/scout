@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const games = await fetchGames(username, source, { max: 100 });
+    const games = await fetchGames(username, source);
     if (games.length === 0) {
       return NextResponse.json(
         { error: "No games found for this user on " + source },

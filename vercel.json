@@ -2,5 +2,9 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "outputDirectory": ".next",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "functions": {
+    "app/api/games/route.ts": { "maxDuration": 60 },
+    "app/api/scout/route.ts": { "maxDuration": 60 }
+  }
 }

@@ -356,9 +356,9 @@ export async function fetchGames(
 ): Promise<RawGame[]> {
   if (source === "lichess") {
     return fetchLichessGames(username, {
-      max: opts.max ?? 100,
+      max: opts.max ?? 2000,
       standardOnly: true,
     });
   }
-  return fetchChesscomGames(username, opts.months ?? 3);
+  return fetchChesscomGames(username, opts.months ?? 24);
 }
