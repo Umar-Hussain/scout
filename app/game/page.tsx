@@ -77,6 +77,9 @@ export default function GamePage() {
           <p className="text-xs text-[#8b8987] mt-0.5">
             Instant move-by-move Stockfish evaluation, accuracy scores, and blunder highlights.
           </p>
+          <div className="inline-flex items-center gap-1.5 mt-2 px-2 py-1 rounded-md bg-[#f0c15c]/10 border border-[#f0c15c]/30 text-[#f0c15c] text-[10px] font-bold uppercase tracking-wide">
+            ⏳ Accuracy scores &amp; full review — Coming Soon
+          </div>
         </div>
 
         {/* Input Bar */}

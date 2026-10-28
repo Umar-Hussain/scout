@@ -8,9 +8,7 @@ import {
   Puzzle,
   Brain,
   HelpCircle,
-  Globe,
   ChevronRight,
-  ShieldCheck,
   Flame,
 } from "lucide-react";
 
@@ -18,10 +16,10 @@ export function Sidebar() {
   const pathname = usePathname();
 
   const navItems = [
-    { href: "/scout", label: "Scout Opponent", icon: Search, badge: "PRO" },
-    { href: "/game", label: "Game Review", icon: Swords, badge: "LIVE" },
-    { href: "/puzzles", label: "Puzzles", icon: Puzzle },
-    { href: "/insights", label: "Player Insights", icon: Brain },
+    { href: "/scout", label: "Scout Opponent", icon: Search, badge: null },
+    { href: "/game", label: "Game Review", icon: Swords, badge: "SOON" },
+    { href: "/puzzles", label: "Puzzles", icon: Puzzle, badge: null },
+    { href: "/insights", label: "Player Insights", icon: Brain, badge: null },
   ];
 
   return (
@@ -101,15 +99,6 @@ export function Sidebar() {
 
       {/* Bottom */}
       <div className="p-3 border-t border-[#312e2b] space-y-3">
-        {/* Status badge */}
-        <div className="flex items-center justify-between px-2.5 py-2 bg-[#21201d] rounded-lg border border-[#312e2b]">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#81b64c] animate-pulse" />
-            <span className="text-[11px] text-white font-medium">APIs Active</span>
-          </div>
-          <ShieldCheck size={14} className="text-[#81b64c]" />
-        </div>
-
         {/* CTA buttons */}
         <div className="space-y-2">
           <Link
@@ -128,15 +117,14 @@ export function Sidebar() {
         </div>
 
         {/* Footer */}
-        <div className="pt-1 flex items-center justify-between text-[11px] text-[#8b8987] px-1">
-          <button className="flex items-center gap-1.5 hover:text-white transition-colors">
+        <div className="pt-1 flex items-center justify-center text-[11px] text-[#8b8987] px-1">
+          <a
+            href="mailto:umarhussain.ml"
+            className="flex items-center gap-1.5 hover:text-white transition-colors"
+          >
             <HelpCircle size={13} />
-            <span>Help</span>
-          </button>
-          <button className="flex items-center gap-1.5 hover:text-white transition-colors">
-            <Globe size={13} />
-            <span>EN</span>
-          </button>
+            <span>Help & Support</span>
+          </a>
         </div>
       </div>
     </aside>

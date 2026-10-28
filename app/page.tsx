@@ -13,7 +13,6 @@ import {
   Sparkles,
   ShieldCheck,
   TrendingUp,
-  Zap,
   Target,
   Trophy,
   Flame
@@ -126,11 +125,7 @@ export default function HomePage() {
           <div className="flex items-center gap-6 pt-2 text-xs text-[#8b8987] font-semibold border-t border-[#312e2b] w-full justify-center lg:justify-start">
             <div className="flex items-center gap-1.5">
               <ShieldCheck size={16} className="text-[#81b64c]" />
-              <span className="text-[#c3c1be]">Lichess API Active</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Zap size={16} className="text-[#f0c15c]" />
-              <span className="text-[#c3c1be]">Stockfish 10 in-browser</span>
+              <span className="text-[#c3c1be]">Lichess & Chess.com</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Trophy size={16} className="text-[#5c8bb0]" />
@@ -155,13 +150,15 @@ export default function HomePage() {
               color: "#81b64c",
               title: "Opponent Scouting",
               desc: "Repertoire breakdown as White and Black, win percentages, theory departure depth, and counter recommendations.",
+              soon: false,
             },
             {
               href: "/game",
               icon: Swords,
               color: "#5c8bb0",
               title: "Game Review",
-              desc: "Exact Chess.com review board: move-by-move evaluation graph, accuracy scores (CAPS), and blunder counters.",
+              desc: "Move-by-move evaluation graph, accuracy scores (CAPS), and blunder counters.",
+              soon: true,
             },
             {
               href: "/insights",
@@ -169,6 +166,7 @@ export default function HomePage() {
               color: "#d5a47e",
               title: "Player Insights",
               desc: "Identify whether you collapse in opening, middlegame, or endgame, and how time scrambles hurt your accuracy.",
+              soon: false,
             },
             {
               href: "/puzzles",
@@ -176,6 +174,7 @@ export default function HomePage() {
               color: "#f0c15c",
               title: "Personal Puzzles",
               desc: "Turn your own real blunder moments from past games into tactical training exercises you can solve on board.",
+              soon: false,
             },
           ].map((f) => {
             const Icon = f.icon;
@@ -183,8 +182,13 @@ export default function HomePage() {
               <Link
                 key={f.title}
                 href={f.href}
-                className="group p-5 bg-[#262421] hover:bg-[#2c2a26] border border-[#38352f] hover:border-[#81b64c]/50 rounded-xl transition-all shadow-md"
+                className="group p-5 bg-[#262421] hover:bg-[#2c2a26] border border-[#38352f] hover:border-[#81b64c]/50 rounded-xl transition-all shadow-md relative"
               >
+                {f.soon && (
+                  <span className="absolute top-3 right-3 text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-[#f0c15c]/20 text-[#f0c15c] uppercase tracking-wide">
+                    Soon
+                  </span>
+                )}
                 <div
                   className="w-10 h-10 rounded-lg flex items-center justify-center mb-3 font-bold"
                   style={{ backgroundColor: `${f.color}20`, color: f.color }}
