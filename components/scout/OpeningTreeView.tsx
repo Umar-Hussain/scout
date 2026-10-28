@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Chessboard } from "react-chessboard";
 import { Chess } from "chess.js";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
   const [boardSize, setBoardSize] = useState<"sm" | "md" | "lg">("md");
   const [fullscreen, setFullscreen] = useState(false);
 
-  const BOARD_SIZES = { sm: 380, md: 520, lg: 680 };
+  const BOARD_SIZES = { sm: 380, md: 480, lg: 620 };
 
   // Filter games based on speed/time control
   const filteredGames = useMemo(() => {
@@ -70,17 +70,41 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
     if (colorFilter === "white") setBoardOrientation("white");
   }, [colorFilter]);
 
-  // Chess instance to inspect legal moves
+  // Keep a single persistent Chess instance — mutate it instead of rebuilding from scratch each render
+  const chessRef = useRef<Chess>(new Chess());
+  const prevHistoryRef = useRef<string[]>([]);
+
+  // Incrementally sync chessRef to moveHistory
   const currentChess = useMemo(() => {
-    const c = new Chess();
-    for (const m of moveHistory) {
-      try {
-        c.move(m);
-      } catch {
-        break;
-      }
+    const prev = prevHistoryRef.current;
+    const next = moveHistory;
+
+    // Find the longest common prefix
+    let commonLen = 0;
+    while (
+      commonLen < prev.length &&
+      commonLen < next.length &&
+      prev[commonLen] === next[commonLen]
+    ) {
+      commonLen++;
     }
-    return c;
+
+    // If history shrunk (goBack / goToStart), rebuild only from commonLen
+    if (commonLen < prev.length) {
+      const c = new Chess();
+      for (let i = 0; i < commonLen; i++) {
+        try { c.move(next[i]); } catch { break; }
+      }
+      chessRef.current = c;
+    }
+
+    // Play any new moves forward
+    for (let i = commonLen; i < next.length; i++) {
+      try { chessRef.current.move(next[i]); } catch { break; }
+    }
+
+    prevHistoryRef.current = next;
+    return chessRef.current;
   }, [moveHistory]);
 
   const isWhiteTurn = currentChess.turn() === "w";
@@ -145,9 +169,9 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
       ? "fixed inset-0 z-50 bg-[#1a1917]/95 overflow-auto p-4 flex items-start justify-center"
       : ""
     }>
-    <div className="flex flex-col xl:flex-row gap-5 max-w-[1450px] mx-auto select-none w-full">
+    <div className="flex flex-col lg:flex-row gap-4 mx-auto select-none w-full">
       {/* 1. LEFT PANEL: NAVIGATOR & MOVE BREADCRUMBS */}
-      <div className="w-full xl:w-64 bg-[#262421] rounded-2xl p-4 border border-[#38352f] shadow-lg flex flex-col justify-between shrink-0">
+      <div className="w-full lg:w-52 bg-[#262421] rounded-2xl p-4 border border-[#38352f] shadow-lg flex flex-col justify-between shrink-0">
         <div>
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-[#38352f] mb-3">
@@ -335,7 +359,7 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
       </div>
 
       {/* 3. RIGHT PANEL: OPENINGTREE MOVES TABLE & FILTERS */}
-      <div className="w-full xl:w-[480px] bg-[#262421] rounded-2xl border border-[#38352f] shadow-2xl flex flex-col overflow-hidden shrink-0">
+      <div className="w-full lg:w-[400px] xl:w-[440px] bg-[#262421] rounded-2xl border border-[#38352f] shadow-2xl flex flex-col overflow-hidden shrink-0">
         {/* Filters Top Bar (Exact OpeningTree style) */}
         <div className="p-3.5 bg-[#21201d] border-b border-[#38352f] space-y-2.5">
           {/* Color Filter: Both | White | Black */}

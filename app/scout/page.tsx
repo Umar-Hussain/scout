@@ -58,7 +58,7 @@ function ScoutPageContent() {
   }, [initialUser, initialSource]);
 
   return (
-    <div className="p-4 lg:p-7 max-w-[1500px] mx-auto space-y-5">
+    <div className="p-3 lg:p-5 space-y-4 w-full">
       {/* Top Header & Search Controls */}
       <div className="bg-[#262421] rounded-2xl p-4 sm:p-5 border border-[#38352f] shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
