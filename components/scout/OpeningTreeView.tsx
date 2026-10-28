@@ -120,7 +120,9 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
     [currentPosition.candidateMoves, highlightedMove]
   );
 
-  const boardPx = fullscreen ? Math.min(window?.innerWidth * 0.55, 720) : BOARD_SIZES[boardSize];
+  const boardPx = fullscreen
+    ? Math.min((typeof window !== "undefined" ? window.innerWidth : 1200) * 0.55, 720)
+    : BOARD_SIZES[boardSize];
 
   return (
     <div className={
