@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="classic"] {
   --bg-main: #302e2b;
   --bg-sidebar: #262421;
   --bg-card: #262421;
@@ -15,15 +16,85 @@
   --text-primary: #ffffff;
   --text-secondary: #c3c1be;
   --text-muted: #8b8987;
-
-  /* Aliases used by legacy Card/Navbar components */
   --card: #262421;
   --card-hover: #2c2a26;
   --card-border: #38352f;
   --accent: #81b64c;
   --muted: #8b8987;
-  
-  /* Move classifications */
+}
+
+/* ── Midnight Blue theme ── */
+[data-theme="midnight"] {
+  --bg-main: #0d1117;
+  --bg-sidebar: #161b22;
+  --bg-card: #161b22;
+  --bg-card-hover: #1c2230;
+  --bg-card-border: #30363d;
+  --chess-green: #58a6ff;
+  --chess-green-hover: #79baff;
+  --chess-green-shadow: #1f6feb;
+  --chess-dark-btn: #21262d;
+  --chess-dark-btn-hover: #30363d;
+  --chess-dark-btn-shadow: #010409;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --card: #161b22;
+  --card-hover: #1c2230;
+  --card-border: #30363d;
+  --accent: #58a6ff;
+  --muted: #6e7681;
+}
+
+/* ── Walnut (warm brown) theme ── */
+[data-theme="walnut"] {
+  --bg-main: #1e1611;
+  --bg-sidebar: #231a12;
+  --bg-card: #2a1f14;
+  --bg-card-hover: #3a2a1c;
+  --bg-card-border: #4a3728;
+  --chess-green: #c9813c;
+  --chess-green-hover: #e0944a;
+  --chess-green-shadow: #8a5622;
+  --chess-dark-btn: #3e2e1e;
+  --chess-dark-btn-hover: #503c28;
+  --chess-dark-btn-shadow: #100d09;
+  --text-primary: #f5e6d0;
+  --text-secondary: #c9b49a;
+  --text-muted: #8a7560;
+  --card: #2a1f14;
+  --card-hover: #3a2a1c;
+  --card-border: #4a3728;
+  --accent: #c9813c;
+  --muted: #8a7560;
+}
+
+/* ── Slate (cool grey) theme ── */
+[data-theme="slate"] {
+  --bg-main: #1a1d23;
+  --bg-sidebar: #1e2128;
+  --bg-card: #252830;
+  --bg-card-hover: #2d3038;
+  --bg-card-border: #373b45;
+  --chess-green: #a78bfa;
+  --chess-green-hover: #c4b5fd;
+  --chess-green-shadow: #6d28d9;
+  --chess-dark-btn: #2d3038;
+  --chess-dark-btn-hover: #373b45;
+  --chess-dark-btn-shadow: #0f1015;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --card: #252830;
+  --card-hover: #2d3038;
+  --card-border: #373b45;
+  --accent: #a78bfa;
+  --muted: #64748b;
+}
+
+/* ── Move classifications (shared across all themes) ── */
+:root {
+  --color-brilliant: #1baca6;
   --color-brilliant: #1baca6;
   --color-great: #5c8bb0;
   --color-best: #81b64c;

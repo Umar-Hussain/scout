@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { Chessboard } from "react-chessboard";
 import { Chess } from "chess.js";
 import Link from "next/link";
@@ -18,7 +18,11 @@ import {
   ExternalLink,
   ShieldCheck,
   Zap,
-  ArrowRight
+  ArrowRight,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { OpeningTreeBuilder, type TreeNodeMove } from "@/lib/openingTree";
 import type { RawGame } from "@/lib/fetchGames";
@@ -36,6 +40,10 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
   const [boardOrientation, setBoardOrientation] = useState<"white" | "black">("white");
   const [activeTab, setActiveTab] = useState<"moves" | "games" | "theory">("moves");
   const [highlightedMove, setHighlightedMove] = useState<string | null>(null);
+  const [boardSize, setBoardSize] = useState<"sm" | "md" | "lg">("md");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  const BOARD_SIZES = { sm: 380, md: 520, lg: 680 };
 
   // Filter games based on speed/time control
   const filteredGames = useMemo(() => {
@@ -133,7 +141,11 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
   }, [currentPosition.candidateMoves, highlightedMove]);
 
   return (
-    <div className="flex flex-col xl:flex-row gap-5 max-w-[1450px] mx-auto select-none">
+    <div className={fullscreen
+      ? "fixed inset-0 z-50 bg-[#1a1917]/95 overflow-auto p-4 flex items-start justify-center"
+      : ""
+    }>
+    <div className="flex flex-col xl:flex-row gap-5 max-w-[1450px] mx-auto select-none w-full">
       {/* 1. LEFT PANEL: NAVIGATOR & MOVE BREADCRUMBS */}
       <div className="w-full xl:w-64 bg-[#262421] rounded-2xl p-4 border border-[#38352f] shadow-lg flex flex-col justify-between shrink-0">
         <div>
@@ -245,7 +257,10 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
 
       {/* 2. CENTER PANEL: INTERACTIVE CHESSBOARD */}
       <div className="flex-1 flex flex-col items-center">
-        <div className="w-full max-w-[520px] p-2.5 bg-[#262421] rounded-2xl border border-[#38352f] shadow-2xl space-y-2">
+        <div
+          className="p-2.5 bg-[#262421] rounded-2xl border border-[#38352f] shadow-2xl space-y-2 transition-all duration-200"
+          style={{ width: fullscreen ? "min(92vw, 800px)" : `${BOARD_SIZES[boardSize] + 20}px` }}
+        >
           {/* Board top bar */}
           <div className="flex items-center justify-between px-3 py-1.5 bg-[#21201d] rounded-lg border border-[#312e2b] text-xs">
             <div className="flex items-center gap-2">
@@ -258,9 +273,32 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
                 {isWhiteTurn ? "White to move" : "Black to move"}
               </span>
             </div>
-            <span className="text-xs text-[#8b8987]">
-              Click a move or arrow below
-            </span>
+            {/* Size controls */}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setBoardSize((s) => s === "sm" ? "sm" : s === "md" ? "sm" : "md")}
+                disabled={boardSize === "sm"}
+                className="p-1 rounded hover:bg-[#363431] text-[#8b8987] hover:text-white disabled:opacity-30 transition-colors"
+                title="Smaller board"
+              >
+                <ZoomOut size={13} />
+              </button>
+              <button
+                onClick={() => setBoardSize((s) => s === "lg" ? "lg" : s === "sm" ? "md" : "lg")}
+                disabled={boardSize === "lg"}
+                className="p-1 rounded hover:bg-[#363431] text-[#8b8987] hover:text-white disabled:opacity-30 transition-colors"
+                title="Larger board"
+              >
+                <ZoomIn size={13} />
+              </button>
+              <button
+                onClick={() => setFullscreen((f) => !f)}
+                className="p-1 rounded hover:bg-[#363431] text-[#8b8987] hover:text-white transition-colors ml-1"
+                title={fullscreen ? "Exit fullscreen" : "Expand board"}
+              >
+                {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
+            </div>
           </div>
 
           {/* Chessboard with interactive candidate arrows */}
@@ -284,13 +322,13 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
           {/* Quick instruction footer */}
           <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-[#8b8987]">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#81b64c]" /> Strong win rate (&gt;55%)
+              <span className="w-2 h-2 rounded-full bg-[#81b64c]" /> &gt;55% win
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#f0c15c]" /> Balanced (40-55%)
+              <span className="w-2 h-2 rounded-full bg-[#f0c15c]" /> 40-55%
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#fa412d]" /> Weak (&lt;40%)
+              <span className="w-2 h-2 rounded-full bg-[#fa412d]" /> &lt;40%
             </span>
           </div>
         </div>
@@ -518,6 +556,7 @@ export function OpeningTreeView({ games, targetUser, source }: Props) {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }
