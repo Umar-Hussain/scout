@@ -80,10 +80,25 @@ async function apiFetch(url: string, headers?: Record<string, string>): Promise<
     }
   }
 
-  const res = await fetch(url, {
-    headers: reqHeaders,
-    next: { revalidate: 300 }, // Cache 5 minutes in Next.js
-  });
+  // 50-second timeout so Vercel's 60s function limit is never hit mid-stream
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 50_000);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: reqHeaders,
+      signal: controller.signal,
+      next: { revalidate: 300 }, // Cache 5 minutes in Next.js
+    });
+  } catch (err) {
+    if ((err as { name?: string }).name === "AbortError") {
+      throw new Error("Request timed out. Try fetching fewer games.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 
   // Respect rate limit headers
   if (res.status === 429) {
@@ -151,9 +166,20 @@ export async function fetchLichessGames(
   });
 
   if (res.status === 404) throw new Error(`User "${username}" not found on Lichess.`);
-  if (!res.ok) throw new Error(`Lichess games API error: ${res.status}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const msg = body.slice(0, 200).replace(/\n/g, " ").trim();
+    throw new Error(`Lichess games API error ${res.status}${msg ? `: ${msg}` : ""}`);
+  }
 
+  const contentType = res.headers.get("content-type") ?? "";
   const text = await res.text();
+
+  // Guard: if the response isn't NDJSON (e.g. a plain-text error page), surface it
+  if (!contentType.includes("ndjson") && !text.trim().startsWith("{")) {
+    throw new Error(`Lichess returned unexpected response: ${text.slice(0, 200)}`);
+  }
+
   const games: RawGame[] = [];
 
   for (const line of text.trim().split("\n")) {
@@ -356,7 +382,7 @@ export async function fetchGames(
 ): Promise<RawGame[]> {
   if (source === "lichess") {
     return fetchLichessGames(username, {
-      max: opts.max ?? 2000,
+      max: opts.max ?? 500,
       standardOnly: true,
     });
   }
