@@ -1,26 +1,127 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --bg-main: #302e2b;
+  --bg-sidebar: #262421;
+  --bg-card: #262421;
+  --bg-card-hover: #312e2b;
+  --bg-card-border: #38352f;
+  --chess-green: #81b64c;
+  --chess-green-hover: #96c858;
+  --chess-green-shadow: #537b2d;
+  --chess-dark-btn: #3c3934;
+  --chess-dark-btn-hover: #48443e;
+  --chess-dark-btn-shadow: #24221f;
+  --text-primary: #ffffff;
+  --text-secondary: #c3c1be;
+  --text-muted: #8b8987;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Aliases used by legacy Card/Navbar components */
+  --card: #262421;
+  --card-hover: #2c2a26;
+  --card-border: #38352f;
+  --accent: #81b64c;
+  --muted: #8b8987;
+  
+  /* Move classifications */
+  --color-brilliant: #1baca6;
+  --color-great: #5c8bb0;
+  --color-best: #81b64c;
+  --color-excellent: #96bc4b;
+  --color-good: #95b261;
+  --color-book: #d5a47e;
+  --color-inaccuracy: #f0c15c;
+  --color-mistake: #e6912c;
+  --color-blunder: #fa412d;
+  --color-missed: #db5341;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* 3D Chess.com style buttons */
+.chess-btn-green {
+  background: var(--chess-green);
+  color: #ffffff;
+  font-weight: 800;
+  border-radius: 0.5rem;
+  border-bottom: 4px solid var(--chess-green-shadow);
+  transition: all 0.1s ease-in-out;
+  cursor: pointer;
+}
+.chess-btn-green:hover {
+  background: var(--chess-green-hover);
+  transform: translateY(-1px);
+  border-bottom-width: 5px;
+}
+.chess-btn-green:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.chess-btn-dark {
+  background: var(--chess-dark-btn);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.5rem;
+  border-bottom: 3px solid var(--chess-dark-btn-shadow);
+  transition: all 0.1s ease-in-out;
+  cursor: pointer;
+}
+.chess-btn-dark:hover {
+  background: var(--chess-dark-btn-hover);
+  transform: translateY(-1px);
+}
+.chess-btn-dark:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #21201d;
+}
+::-webkit-scrollbar-thumb {
+  background: #3e3b35;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #524e47;
+}
+
+/* Selection color */
+::selection {
+  background: rgba(129, 182, 76, 0.3);
+  color: #ffffff;
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid #81b64c;
+  outline-offset: 2px;
+}
+
+/* Smooth transitions app-wide */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Input autofill kill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #21201d inset;
+  -webkit-text-fill-color: #ffffff;
+  caret-color: #ffffff;
 }
