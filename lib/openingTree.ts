@@ -32,14 +32,31 @@ export interface TreePositionNode {
   moves: TreeNodeMove[];
 }
 
+interface MoveStat {
+  san: string;
+  from: string;
+  to: string;
+  games: RawGame[];
+  whiteWins: number;
+  blackWins: number;
+  draws: number;
+}
+
+interface IndexedPosition {
+  games: RawGame[];
+  moves: Map<string, MoveStat>;
+}
+
 /**
  * Builds an in-memory Opening Tree from a list of raw games.
- * Maps position FEN (normalized piece+turn) or move sequence path to child move stats.
+ * Positions are indexed by normalized FEN (piece placement + turn +
+ * castling + en-passant) so lookups after the initial build are O(1).
  */
 export class OpeningTreeBuilder {
   private games: RawGame[];
   private targetPlayer: string;
   private colorFilter: "both" | "white" | "black";
+  private index: Map<string, IndexedPosition> | null = null;
 
   constructor(
     games: RawGame[],
@@ -58,6 +75,73 @@ export class OpeningTreeBuilder {
   private normalizeFen(fen: string): string {
     const parts = fen.split(" ");
     return parts.slice(0, 4).join(" ");
+  }
+
+  /**
+   * Parses every game once and indexes each reached position with the
+   * games that hit it and the move statistics that follow it.
+   */
+  private buildIndex(): Map<string, IndexedPosition> {
+    if (this.index) return this.index;
+
+    const index = new Map<string, IndexedPosition>();
+    const startKey = this.normalizeFen(new Chess().fen());
+    const root: IndexedPosition = { games: [], moves: new Map() };
+    index.set(startKey, root);
+
+    for (const game of this.games) {
+      const isWhite = game.white.toLowerCase() === this.targetPlayer;
+      const isBlack = game.black.toLowerCase() === this.targetPlayer;
+
+      if (this.colorFilter === "white" && !isWhite) continue;
+      if (this.colorFilter === "black" && !isBlack) continue;
+
+      try {
+        const gameChess = new Chess();
+        if (game.pgn) {
+          gameChess.loadPgn(game.pgn);
+        } else if (game.moves) {
+          for (const m of game.moves.split(" ")) {
+            if (m.trim()) gameChess.move(m.trim());
+          }
+        } else {
+          continue;
+        }
+
+        const history = gameChess.history({ verbose: true });
+        const walker = new Chess();
+        // A game is counted at most once per position, matching the
+        // first-occurrence semantics of the original ply-by-ply walk.
+        const visited = new Set<string>([startKey]);
+
+        root.games.push(game);
+        if (history.length > 0) {
+          this.recordMove(root.moves, history[0], game);
+        }
+
+        for (let ply = 0; ply < history.length; ply++) {
+          walker.move(history[ply].san);
+          const key = this.normalizeFen(walker.fen());
+          if (visited.has(key)) continue;
+          visited.add(key);
+
+          let node = index.get(key);
+          if (!node) {
+            node = { games: [], moves: new Map() };
+            index.set(key, node);
+          }
+          node.games.push(game);
+          if (ply + 1 < history.length) {
+            this.recordMove(node.moves, history[ply + 1], game);
+          }
+        }
+      } catch {
+        /* skip corrupted games */
+      }
+    }
+
+    this.index = index;
+    return index;
   }
 
   /**
@@ -83,86 +167,10 @@ export class OpeningTreeBuilder {
     const targetFen = this.normalizeFen(chess.fen());
     const isWhiteTurn = chess.turn() === "w";
 
-    // Track matching games and child moves
-    const matchingGames: RawGame[] = [];
-    const moveStatsMap = new Map<
-      string,
-      {
-        san: string;
-        from: string;
-        to: string;
-        games: RawGame[];
-        whiteWins: number;
-        blackWins: number;
-        draws: number;
-      }
-    >();
-
-    for (const game of this.games) {
-      const isWhite = game.white.toLowerCase() === this.targetPlayer;
-      const isBlack = game.black.toLowerCase() === this.targetPlayer;
-
-      // Color filter
-      if (this.colorFilter === "white" && !isWhite) continue;
-      if (this.colorFilter === "black" && !isBlack) continue;
-
-      try {
-        const gameChess = new Chess();
-        if (game.pgn) {
-          gameChess.loadPgn(game.pgn);
-        } else if (game.moves) {
-          for (const m of game.moves.split(" ")) {
-            if (m.trim()) gameChess.move(m.trim());
-          }
-        } else {
-          continue;
-        }
-
-        const history = gameChess.history({ verbose: true });
-
-        // Walk through the game and check if it reaches targetFen
-        const walker = new Chess();
-        let matched = false;
-
-        // Check if root matches
-        if (moveHistorySan.length === 0) {
-          matched = true;
-          matchingGames.push(game);
-
-          if (history.length > 0) {
-            const nextMove = history[0];
-            this.recordMove(moveStatsMap, nextMove.san, nextMove.from, nextMove.to, game);
-          }
-          continue;
-        }
-
-        // Walk through game moves
-        for (let ply = 0; ply < history.length; ply++) {
-          const move = history[ply];
-          walker.move(move.san);
-
-          if (this.normalizeFen(walker.fen()) === targetFen) {
-            matched = true;
-            matchingGames.push(game);
-
-            // If there's a subsequent move in this game, record it
-            if (ply + 1 < history.length) {
-              const nextMove = history[ply + 1];
-              this.recordMove(
-                moveStatsMap,
-                nextMove.san,
-                nextMove.from,
-                nextMove.to,
-                game
-              );
-            }
-            break;
-          }
-        }
-      } catch {
-        /* skip corrupted games */
-      }
-    }
+    const index = this.buildIndex();
+    const node = index.get(targetFen);
+    const matchingGames = node?.games ?? [];
+    const moveStatsMap = node?.moves ?? new Map<string, MoveStat>();
 
     const totalGames = matchingGames.length;
 
@@ -217,36 +225,24 @@ export class OpeningTreeBuilder {
   }
 
   private recordMove(
-    map: Map<
-      string,
-      {
-        san: string;
-        from: string;
-        to: string;
-        games: RawGame[];
-        whiteWins: number;
-        blackWins: number;
-        draws: number;
-      }
-    >,
-    san: string,
-    from: string,
-    to: string,
+    map: Map<string, MoveStat>,
+    move: { san: string; from: string; to: string },
     game: RawGame
   ) {
-    if (!map.has(san)) {
-      map.set(san, {
-        san,
-        from,
-        to,
+    let item = map.get(move.san);
+    if (!item) {
+      item = {
+        san: move.san,
+        from: move.from,
+        to: move.to,
         games: [],
         whiteWins: 0,
         blackWins: 0,
         draws: 0,
-      });
+      };
+      map.set(move.san, item);
     }
 
-    const item = map.get(san)!;
     item.games.push(game);
     if (game.result === "1-0") item.whiteWins++;
     else if (game.result === "0-1") item.blackWins++;

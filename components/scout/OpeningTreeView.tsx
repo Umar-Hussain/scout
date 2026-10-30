@@ -26,7 +26,10 @@ interface Props {
 export function OpeningTreeView({ games, targetUser, source }: Props) {
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
   // Separate FEN state so board updates instantly on drop without waiting for tree
-  const [displayFen, setDisplayFen] = useState("start");
+  // react-chessboard v5 requires a real FEN — "start" is parsed as a FEN and crashes
+  const [displayFen, setDisplayFen] = useState(
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  );
   const [colorFilter, setColorFilter] = useState<"both" | "white" | "black">("both");
   const [speedFilter, setSpeedFilter] = useState<string>("all");
   const [boardOrientation, setBoardOrientation] = useState<"white" | "black">("white");
