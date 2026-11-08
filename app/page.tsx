@@ -157,8 +157,8 @@ export default function HomePage() {
               icon: Swords,
               color: "#5c8bb0",
               title: "Game Review",
-              desc: "Move-by-move evaluation graph, accuracy scores (CAPS), and blunder counters.",
-              soon: true,
+              desc: "Move-by-move Stockfish evaluation, best-move arrows, accuracy scores, and auto-play.",
+              soon: false,
             },
             {
               href: "/insights",

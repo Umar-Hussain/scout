@@ -19,7 +19,7 @@ export function Sidebar() {
 
   const navItems = [
     { href: "/scout", label: "Scout Opponent", icon: Search, badge: null },
-    { href: "/game", label: "Game Review", icon: Swords, badge: "SOON" },
+    { href: "/game", label: "Game Review", icon: Swords, badge: null },
     { href: "/puzzles", label: "Puzzles", icon: Puzzle, badge: null },
     { href: "/insights", label: "Player Insights", icon: Brain, badge: null },
   ];
