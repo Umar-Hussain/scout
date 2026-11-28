@@ -12,7 +12,9 @@ import {
   Puzzle,
   Flame,
   Award,
-  Sparkles
+  Sparkles,
+  SkipForward,
+  Trophy,
 } from "lucide-react";
 
 const PuzzleBoard = dynamic(
@@ -27,12 +29,14 @@ export default function PuzzlesPage() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState(0);
+  const [solved, setSolved] = useState<Set<number>>(new Set());
 
   async function handleSearch(u: string, source: "lichess" | "chesscom") {
     setLoading(true);
     setError(null);
     setPuzzles([]);
     setCurrentIdx(0);
+    setSolved(new Set());
     setUsername(u);
     try {
       const res = await fetch(
@@ -127,25 +131,48 @@ export default function PuzzlesPage() {
             <PuzzleBoard
               puzzle={current}
               key={current.id}
-              onSolve={() => setStreak((s) => s + 1)}
+              onSolve={() => { setStreak((s) => s + 1); setSolved((prev) => new Set(prev).add(currentIdx)); }}
             />
 
             {/* Navigation buttons */}
-            <div className="w-full max-w-[420px] flex items-center justify-between pt-2">
+            <div className="w-full max-w-[420px] flex items-center justify-between pt-2 gap-2">
               <button
                 onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                 disabled={currentIdx === 0}
-                className="py-2 px-4 chess-btn-dark text-xs flex items-center gap-1.5 disabled:opacity-40"
+                className="py-2 px-3 chess-btn-dark text-xs flex items-center gap-1.5 disabled:opacity-40"
               >
                 <ChevronLeft size={14} />
-                <span>Previous</span>
+                <span>Prev</span>
               </button>
+
+              {/* Progress dots */}
+              <div className="flex items-center gap-1 overflow-hidden max-w-[160px]">
+                {puzzles.slice(Math.max(0, currentIdx - 3), currentIdx + 4).map((_, relIdx) => {
+                  const absIdx = Math.max(0, currentIdx - 3) + relIdx;
+                  return (
+                    <button
+                      key={absIdx}
+                      onClick={() => setCurrentIdx(absIdx)}
+                      className="w-2.5 h-2.5 rounded-full shrink-0 transition-all"
+                      style={{
+                        background: absIdx === currentIdx
+                          ? "#81b64c"
+                          : solved.has(absIdx)
+                          ? "#5c8bb0"
+                          : "#38352f",
+                        transform: absIdx === currentIdx ? "scale(1.3)" : "scale(1)",
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
               <button
                 onClick={() => setCurrentIdx((i) => Math.min(puzzles.length - 1, i + 1))}
                 disabled={currentIdx === puzzles.length - 1}
-                className="py-2 px-4 chess-btn-green text-xs flex items-center gap-1.5 disabled:opacity-40"
+                className="py-2 px-3 chess-btn-green text-xs flex items-center gap-1.5 disabled:opacity-40"
               >
-                <span>Next Puzzle</span>
+                <span>Next</span>
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -177,9 +204,12 @@ export default function PuzzlesPage() {
                       <div className="text-xs font-bold flex items-center gap-1.5">
                         <span className={active ? "text-[#81b64c]" : ""}>Puzzle {idx + 1}</span>
                         <span className="text-[10px] text-[#8b8987]">({p.theme})</span>
+                        {solved.has(idx) && (
+                          <span className="text-[9px] px-1 py-0.5 rounded bg-[#5c8bb0]/20 text-[#5c8bb0] font-extrabold">✓</span>
+                        )}
                       </div>
                       <div className="text-[10px] text-[#8b8987] mt-0.5">
-                        Move {p.moveNumber} · {p.playerColor} blundered
+                        Move {p.moveNumber} · {p.playerColor} to move
                       </div>
                     </div>
                     <span className="text-sm">
