@@ -129,6 +129,7 @@ export default function GamePage() {
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleLoadUrl()}
               placeholder="Paste Lichess or Chess.com game URL…"
+              aria-label="Game URL from Lichess or Chess.com"
               className="w-full bg-[#21201d] border border-[#38352f] px-3 py-2 rounded-lg text-xs text-white placeholder-[#8b8987] outline-none focus:border-[#81b64c]"
             />
           </div>
