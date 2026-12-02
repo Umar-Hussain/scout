@@ -531,16 +531,16 @@ export function GameReviewBoard({
         {/* Controls Toolbar */}
         <div className="w-full max-w-[500px] flex items-center justify-between px-2 py-1.5 bg-[#262421] rounded-lg border border-[#38352f] mb-2">
           <div className="flex items-center gap-1">
-            <button onClick={() => setCurrentPly(0)} className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="First move (↑)">
+            <button onClick={() => setCurrentPly(0)} aria-label="Go to start" className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="First move (↑)">
               <ChevronsLeft size={18} />
             </button>
-            <button onClick={() => setCurrentPly((p) => Math.max(0, p - 1))} className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Previous (←)">
+            <button onClick={() => setCurrentPly((p) => Math.max(0, p - 1))} aria-label="Previous move" className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Previous (←)">
               <ChevronLeft size={18} />
             </button>
-            <button onClick={() => setCurrentPly((p) => Math.min(moves.length - 1, p + 1))} className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Next (→)">
+            <button onClick={() => setCurrentPly((p) => Math.min(moves.length - 1, p + 1))} aria-label="Next move" className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Next (→)">
               <ChevronRight size={18} />
             </button>
-            <button onClick={() => setCurrentPly(moves.length - 1)} className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Last move (↓)">
+            <button onClick={() => setCurrentPly(moves.length - 1)} aria-label="Go to end" className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors" title="Last move (↓)">
               <ChevronsRight size={18} />
             </button>
           </div>
@@ -559,6 +559,7 @@ export function GameReviewBoard({
 
             <button
               onClick={() => setAutoPlaying((v) => !v)}
+              aria-label={autoPlaying ? "Pause auto-play" : "Start auto-play"}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 autoPlaying ? "bg-[#f0c15c] text-black" : "chess-btn-dark text-[#c3c1be]"
               }`}
@@ -570,6 +571,7 @@ export function GameReviewBoard({
 
             <button
               onClick={() => setBoardOrientation((o) => (o === "white" ? "black" : "white"))}
+              aria-label="Flip board orientation"
               className="p-2 rounded hover:bg-[#363431] text-[#c3c1be] hover:text-white transition-colors"
               title="Flip Board"
             >
@@ -593,6 +595,7 @@ export function GameReviewBoard({
           <div className="w-full max-w-[500px]">
             <button
               onClick={() => setShowArrow((v) => !v)}
+              aria-label={showArrow ? "Hide best move arrow" : "Show best move arrow"}
               className={`w-full text-xs py-1.5 rounded-lg border transition-all font-semibold ${
                 showArrow
                   ? "bg-[#81b64c]/15 border-[#81b64c]/40 text-[#81b64c]"

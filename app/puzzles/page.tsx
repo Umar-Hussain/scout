@@ -107,6 +107,32 @@ export default function PuzzlesPage() {
         </div>
       )}
 
+      {!loading && !error && puzzles.length === 0 && (
+        <div className="bg-[#262421] rounded-2xl border border-[#38352f] p-10 text-center space-y-5">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#f0c15c]/15 text-[#f0c15c]">
+            <Puzzle size={32} />
+          </div>
+          <div>
+            <h3 className="text-xl font-black text-white mb-2">Your mistakes, your training</h3>
+            <p className="text-sm text-[#8b8987] max-w-md mx-auto leading-relaxed">
+              Enter your username to extract the exact turning points where you blundered in real games — then solve them on board.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 pt-2 text-xs text-[#8b8987]">
+            {[
+              { icon: "🔍", text: "Fetches your recent lost games" },
+              { icon: "🤖", text: "Stockfish finds best-move moments" },
+              { icon: "🎯", text: "You solve the positions on board" },
+            ].map((step) => (
+              <div key={step.text} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#21201d] border border-[#38352f]">
+                <span>{step.icon}</span>
+                <span>{step.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {puzzles.length > 0 && current && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Puzzle Area */}

@@ -133,6 +133,38 @@ function ScoutPageContent() {
         </div>
       )}
 
+      {!loading && !error && !report && (
+        <div className="bg-[#262421] rounded-2xl border border-[#38352f] p-10 text-center space-y-6">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#81b64c]/15 text-[#81b64c]">
+            <Target size={32} />
+          </div>
+          <div>
+            <h3 className="text-xl font-black text-white mb-2">Build an opening tree in seconds</h3>
+            <p className="text-sm text-[#8b8987] max-w-md mx-auto leading-relaxed">
+              Enter any Lichess or Chess.com username above. Scout pulls recent games and maps out exactly how they play — their theory depth, weak lines, and win rates per opening.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+            {[
+              { icon: Layers, color: "#81b64c", label: "Opening Tree", desc: "Expandable move-by-move breakdown with win rates" },
+              { icon: ShieldCheck, color: "#5c8bb0", label: "Theory Leaks", desc: "Where they leave book and start improvising" },
+              { icon: ArrowRight, color: "#d5a47e", label: "Counter Lines", desc: "Suggested responses to exploit their weak points" },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.label} className="p-3 rounded-xl bg-[#21201d] border border-[#38352f]">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center mb-2" style={{ background: `${item.color}20`, color: item.color }}>
+                    <Icon size={15} />
+                  </div>
+                  <div className="text-xs font-bold text-white">{item.label}</div>
+                  <div className="text-[11px] text-[#8b8987] mt-0.5">{item.desc}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Main View Area */}
       {report && (
         <div>
