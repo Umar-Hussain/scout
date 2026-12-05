@@ -261,6 +261,7 @@ export function PuzzleBoard({ puzzle, onSolve }: Props) {
               if (!showHint && solveState === "idle") setSolveState("shown");
             }}
             disabled={analyzing || !solution}
+            aria-label={showHint ? "Hide best move hint" : "Show best move hint"}
             className={`flex-1 py-2 text-xs flex items-center justify-center gap-1.5 rounded-lg border transition-all font-semibold disabled:opacity-40 ${
               showHint
                 ? "bg-[#f0c15c]/20 border-[#f0c15c]/50 text-[#f0c15c]"
