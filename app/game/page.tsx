@@ -163,6 +163,27 @@ export default function GamePage() {
         </div>
       )}
 
+      {!url && !showPgnInput && (
+        <div className="mb-4 px-1 flex flex-wrap gap-3 text-[11px] text-[#8b8987]">
+          <span className="font-semibold text-[#c3c1be]">Quick start:</span>
+          {[
+            { label: "Lichess example", url: "https://lichess.org/study/jNNX1qKV" },
+            { label: "Paste PGN →", action: "pgn" },
+          ].map((item) =>
+            "action" in item ? (
+              <button
+                key={item.label}
+                onClick={() => setShowPgnInput(true)}
+                className="underline underline-offset-2 hover:text-white transition-colors"
+              >
+                {item.label}
+              </button>
+            ) : null
+          )}
+          <span>· Supports Lichess & Chess.com game links</span>
+        </div>
+      )}
+
       {error && (
         <div className="mb-6 p-3 bg-[#fa412d]/10 border border-[#fa412d]/30 rounded-lg flex items-center gap-2 text-xs text-[#fa412d]">
           <AlertCircle size={15} />
