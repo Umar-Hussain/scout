@@ -68,7 +68,7 @@ const CHESSCOM_BASE = "https://api.chess.com/pub";
 
 async function apiFetch(url: string, headers?: Record<string, string>): Promise<Response> {
   const reqHeaders: Record<string, string> = {
-    "User-Agent": "ChessScout/1.0 (https://github.com/chess-scout)",
+    "User-Agent": "ScoutChess/1.0 (https://github.com/Umar-Hussain/scout)",
     ...headers,
   };
 

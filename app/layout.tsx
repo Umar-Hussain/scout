@@ -5,7 +5,7 @@ import { MobileNavbar } from "@/components/ui/MobileNavbar";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "ChessScout – Chess Game Analysis & Opponent Preparation",
+  title: "ScoutChess – Chess Game Analysis & Opponent Preparation",
   description:
     "Scout opponents on Lichess & Chess.com, replay games with Stockfish WASM, and train personal blunder puzzles.",
 };
