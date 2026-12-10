@@ -28,7 +28,7 @@ export function Navbar() {
         >
           ♟
         </span>
-        <span className="text-lg font-bold text-white">ChessScout</span>
+        <span className="text-lg font-bold text-white">ScoutChess</span>
       </Link>
 
       {/* Nav Links */}
