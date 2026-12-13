@@ -4,6 +4,14 @@ import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { Chessboard } from "react-chessboard";
 import { Chess } from "chess.js";
 import {
+  classifyMove,
+  gameAccuracy,
+  parseUciScore,
+  toWhitePerspective,
+  winPercent,
+  winPercentLoss,
+} from "@/lib/review";
+import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -13,16 +21,10 @@ import {
   Star,
   Sparkles,
   BookOpen,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  XCircle,
-  MinusCircle,
   Clock,
   Flag,
   Play,
   Pause,
-  FastForward,
 } from "lucide-react";
 import {
   AreaChart,
@@ -53,7 +55,8 @@ export type MoveClassification =
   | "inaccuracy"
   | "mistake"
   | "blunder"
-  | "missed";
+  | "missed"
+  | "pending";
 
 export interface AnalyzedMove {
   san: string;
@@ -62,8 +65,16 @@ export interface AnalyzedMove {
   color: "w" | "b";
   evaluation: number;
   classification: MoveClassification;
+  /** Move played to reach this position, in UCI/LAN form. */
+  lan?: string;
+  /** Engine's best move in this position (shown as the arrow). */
   bestMoveLAN?: string;
   bestMoveSAN?: string;
+  /** What the engine preferred instead of the move that was played. */
+  engineAlternativeSAN?: string;
+  /** Winning chances the mover gave away, once analysed. */
+  winLoss?: number;
+  analyzed?: boolean;
 }
 
 const CLASSIFICATION_META: Record<
@@ -80,26 +91,8 @@ const CLASSIFICATION_META: Record<
   mistake: { label: "Mistake", iconSymbol: "?", color: "#e6912c", badgeBg: "rgba(230,145,44,0.15)" },
   blunder: { label: "Blunder", iconSymbol: "??", color: "#fa412d", badgeBg: "rgba(250,65,45,0.15)" },
   missed: { label: "Missed Win", iconSymbol: "—", color: "#db5341", badgeBg: "rgba(219,83,65,0.15)" },
+  pending: { label: "Analysing…", iconSymbol: "…", color: "#8b8987", badgeBg: "rgba(139,137,135,0.15)" },
 };
-
-function classifyDelta(
-  prevEval: number,
-  newEval: number,
-  color: "w" | "b",
-  ply: number
-): MoveClassification {
-  if (ply <= 10) return "book";
-  // Positive delta = improvement for white; negative = improvement for black
-  const whiteGain = newEval - prevEval;
-  const delta = color === "w" ? whiteGain : -whiteGain;
-  if (delta >= 0.4) return delta >= 1.0 ? "brilliant" : "great";
-  if (delta >= 0) return "best";
-  if (delta >= -0.3) return "excellent";
-  if (delta >= -0.6) return "good";
-  if (delta >= -1.2) return "inaccuracy";
-  if (delta >= -2.0) return "mistake";
-  return "blunder";
-}
 
 function lanToSquares(lan: string): [string, string] | null {
   if (!lan || lan.length < 4) return null;
@@ -121,35 +114,35 @@ function lanToSan(fen: string, lan: string): string {
   }
 }
 
-/** Promise-based single-position Stockfish evaluation */
+/**
+ * Promise-based single-position Stockfish evaluation.
+ * Stockfish reports scores for the side to move; the result is converted to White's view.
+ */
 function analyzePosition(
   worker: Worker,
   fen: string,
-  depth = 16
+  depth = 14
 ): Promise<{ evalCp: number; bestMoveLAN: string }> {
   return new Promise((resolve) => {
-    let lastEvalCp = 0;
+    let lastScore = 0;
     let lastBestLAN = "";
 
     function handler(e: MessageEvent) {
       const line = typeof e.data === "string" ? e.data : "";
 
-      if (line.includes("score cp")) {
-        const m = line.match(/score cp (-?\d+)/);
-        if (m) lastEvalCp = parseInt(m[1], 10);
+      if (line.startsWith("info") && line.includes(" score ")) {
+        const score = parseUciScore(line);
+        if (score !== null) lastScore = score;
         const pv = line.match(/\spv\s([a-h][1-8][a-h][1-8][qrbn]?)/);
         if (pv) lastBestLAN = pv[1];
-      }
-      if (line.includes("score mate")) {
-        const m = line.match(/score mate (-?\d+)/);
-        if (m) lastEvalCp = parseInt(m[1], 10) > 0 ? 9900 : -9900;
       }
 
       if (line.startsWith("bestmove")) {
         worker.removeEventListener("message", handler);
         const bm = line.match(/bestmove ([a-h][1-8][a-h][1-8][qrbn]?)/);
         if (bm) lastBestLAN = bm[1];
-        resolve({ evalCp: lastEvalCp, bestMoveLAN: lastBestLAN });
+        else lastBestLAN = ""; // "(none)": checkmate or stalemate
+        resolve({ evalCp: toWhitePerspective(lastScore, fen), bestMoveLAN: lastBestLAN });
       }
     }
 
@@ -159,6 +152,35 @@ function analyzePosition(
   });
 }
 
+/** Replay a PGN into the list of positions to review (unanalysed). */
+function parsePgnToMoves(pgn: string): AnalyzedMove[] {
+  try {
+    const chess = new Chess();
+    chess.loadPgn(pgn);
+    const history = chess.history({ verbose: true });
+
+    const replay = new Chess();
+    const moves: AnalyzedMove[] = [
+      { san: "Start", fen: replay.fen(), ply: 0, color: "w", evaluation: 0, classification: "book" },
+    ];
+    history.forEach((m, idx) => {
+      replay.move(m.san);
+      moves.push({
+        san: m.san,
+        fen: replay.fen(),
+        ply: idx + 1,
+        color: m.color,
+        lan: m.from + m.to + (m.promotion ?? ""),
+        evaluation: 0,
+        classification: "pending",
+      });
+    });
+    return moves;
+  } catch {
+    return [];
+  }
+}
+
 export function GameReviewBoard({
   pgn,
   metadata,
@@ -166,149 +188,139 @@ export function GameReviewBoard({
   pgn: string;
   metadata?: Partial<GameMetadata>;
 }) {
-  const [moves, setMoves] = useState<AnalyzedMove[]>([]);
+  const initialMoves = useMemo(() => parsePgnToMoves(pgn), [pgn]);
+  const [moves, setMoves] = useState<AnalyzedMove[]>(initialMoves);
   const [currentPly, setCurrentPly] = useState(0);
   const [boardOrientation, setBoardOrientation] = useState<"white" | "black">("white");
   const [activeTab, setActiveTab] = useState<"review" | "analysis" | "details" | "openings">("review");
-  const [analyzing, setAnalyzing] = useState(false);
+  // The review starts automatically on mount, so a playable game begins in the analysing state
+  const [analyzing, setAnalyzing] = useState(initialMoves.length > 1);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [autoPlaying, setAutoPlaying] = useState(false);
   const [autoSpeed, setAutoSpeed] = useState<500 | 1000 | 1500>(1000);
   const [showArrow, setShowArrow] = useState(true);
 
   const stockfishRef = useRef<Worker | null>(null);
+  const runIdRef = useRef(0);
+  const inFlightRef = useRef<Promise<unknown> | null>(null);
   const moveListRef = useRef<HTMLDivElement>(null);
   const autoPlayRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Parse PGN on mount or change
-  useEffect(() => {
+
+  // Stockfish runs in a Web Worker, created on first use and terminated on unmount
+  const getWorker = useCallback((): Worker | null => {
+    if (stockfishRef.current) return stockfishRef.current;
     try {
-      const chess = new Chess();
-      chess.loadPgn(pgn);
-      const history = chess.history({ verbose: true });
-
-      const replay = new Chess();
-      const initialMoves: AnalyzedMove[] = [
-        {
-          san: "Start",
-          fen: replay.fen(),
-          ply: 0,
-          color: "w",
-          evaluation: 0.1,
-          classification: "book",
-        },
-      ];
-
-      let currentEval = 0.2;
-      history.forEach((m, idx) => {
-        replay.move(m.san);
-        const ply = idx + 1;
-        const color = m.color;
-
-        let delta = 0;
-        let classification: MoveClassification = "good";
-
-        if (ply <= 10) {
-          classification = "book";
-          delta = (Math.random() - 0.5) * 0.1;
-        } else {
-          const roll = Math.random();
-          if (roll > 0.9) {
-            classification = "blunder";
-            delta = color === "w" ? -1.8 : 1.8;
-          } else if (roll > 0.78) {
-            classification = "mistake";
-            delta = color === "w" ? -0.8 : 0.8;
-          } else if (roll > 0.63) {
-            classification = "inaccuracy";
-            delta = color === "w" ? -0.35 : 0.35;
-          } else if (roll > 0.3) {
-            classification = "best";
-            delta = color === "w" ? 0.15 : -0.15;
-          } else if (roll > 0.12) {
-            classification = "excellent";
-          } else {
-            classification = "good";
-          }
-        }
-
-        currentEval = Math.max(-10, Math.min(10, currentEval + delta));
-
-        initialMoves.push({
-          san: m.san,
-          fen: replay.fen(),
-          ply,
-          color,
-          evaluation: parseFloat(currentEval.toFixed(2)),
-          classification,
-        });
-      });
-
-      setMoves(initialMoves);
-      setCurrentPly(0);
-    } catch {
-      setMoves([]);
-    }
-  }, [pgn]);
-
-  // Stockfish worker
-  useEffect(() => {
-    try {
-      const worker = new Worker("/stockfish.js");
-      stockfishRef.current = worker;
+      const worker = new Worker("/engine/stockfish-19-lite-single.js");
       worker.postMessage("uci");
       worker.postMessage("setoption name MultiPV value 1");
       worker.postMessage("isready");
-      return () => worker.terminate();
+      stockfishRef.current = worker;
+      return worker;
     } catch {
-      /* Stockfish unavailable */
+      return null; // Stockfish unavailable (e.g. no Worker support)
     }
   }, []);
 
-  // Run full Stockfish analysis over all positions
-  const runStockfishReview = useCallback(async () => {
-    if (!stockfishRef.current || moves.length <= 1) return;
-    setAnalyzing(true);
-    setAnalysisProgress(0);
+  useEffect(() => {
+    return () => {
+      stockfishRef.current?.terminate();
+      stockfishRef.current = null;
+    };
+  }, []);
 
-    const worker = stockfishRef.current;
-    const analyzed = [...moves];
-    const DEPTH = 14;
+  // Run full Stockfish analysis over all positions.
+  // Each run gets an id so a new PGN cancels an analysis that is still going.
+  const runStockfishReview = useCallback(async (baseMoves: AnalyzedMove[]) => {
+    const worker = getWorker();
+    if (!worker || baseMoves.length <= 1) {
+      setTimeout(() => setAnalyzing(false), 0); // nothing to analyse
+      return;
+    }
+    const runId = ++runIdRef.current;
+
+    // Let a search from a cancelled run finish first so its output isn't mixed into this one
+    if (inFlightRef.current) {
+      worker.postMessage("stop");
+      await inFlightRef.current.catch(() => undefined);
+    }
+
+    const DEPTH = 16;
+    const analyzed = baseMoves.map((m) => ({ ...m }));
+    const evalsCp: number[] = [];
 
     for (let i = 0; i < analyzed.length; i++) {
+      if (runIdRef.current !== runId) return; // superseded by a newer game
       const m = analyzed[i];
-      setAnalysisProgress(Math.round((i / (analyzed.length - 1)) * 100));
 
       try {
-        const { evalCp, bestMoveLAN } = await analyzePosition(worker, m.fen, DEPTH);
-        const evalPawns = Math.max(-10, Math.min(10, evalCp / 100));
+        const search = analyzePosition(worker, m.fen, DEPTH);
+        inFlightRef.current = search;
+        const { evalCp, bestMoveLAN } = await search;
+        inFlightRef.current = null;
+        if (runIdRef.current !== runId) return;
+        evalsCp[i] = evalCp;
+        const pawns = Math.max(-10, Math.min(10, evalCp / 100));
+        const bestMoveSAN = bestMoveLAN ? lanToSan(m.fen, bestMoveLAN) : undefined;
 
         if (i === 0) {
-          analyzed[i] = { ...m, evaluation: evalPawns, bestMoveLAN };
+          analyzed[i] = { ...m, evaluation: pawns, bestMoveLAN, bestMoveSAN, analyzed: true };
         } else {
-          const prevEval = analyzed[i - 1].evaluation;
-          const classification = classifyDelta(prevEval, evalPawns, m.color, m.ply);
-          const bestMoveSAN = bestMoveLAN ? lanToSan(m.fen, bestMoveLAN) : undefined;
+          const prev = analyzed[i - 1];
+          const cpBefore = evalsCp[i - 1] ?? 0;
+          const classification = classifyMove({
+            cpBefore,
+            cpAfter: evalCp,
+            mover: m.color,
+            ply: m.ply,
+            playedLAN: m.lan ?? "",
+            engineBestLAN: prev.bestMoveLAN,
+            previousClassification:
+              i > 1 && analyzed[i - 1].classification !== "pending"
+                ? (analyzed[i - 1].classification as Exclude<MoveClassification, "pending" | "brilliant" | "great">)
+                : undefined,
+          });
           analyzed[i] = {
             ...m,
-            evaluation: evalPawns,
+            evaluation: pawns,
             classification,
             bestMoveLAN,
             bestMoveSAN,
+            engineAlternativeSAN: classification === "best" ? undefined : prev.bestMoveSAN,
+            winLoss: winPercentLoss(cpBefore, evalCp, m.color),
+            analyzed: true,
           };
         }
       } catch {
-        // Keep synthetic eval if Stockfish fails for this position
+        // Leave this position unanalysed if Stockfish fails on it
       }
 
-      // Yield to React between each position
-      await new Promise((r) => setTimeout(r, 20));
+      setAnalysisProgress(Math.round(((i + 1) / analyzed.length) * 100));
+      // Show results as they come in, every few positions
+      if (i % 4 === 0 || i === analyzed.length - 1) setMoves(analyzed.map((x) => ({ ...x })));
     }
 
-    setMoves(analyzed);
-    setAnalyzing(false);
-    setAnalysisProgress(100);
-  }, [moves]);
+    if (runIdRef.current === runId) setAnalyzing(false);
+  }, [getWorker]);
+
+  // Review the game as soon as the board mounts. The page remounts this component
+  // (via `key`) for every new game, which also resets navigation state.
+  useEffect(() => {
+    // Started from a timer so no state is set synchronously inside the effect
+    const start = setTimeout(() => runStockfishReview(initialMoves), 0);
+    const runs = runIdRef;
+    return () => {
+      clearTimeout(start);
+      runs.current++; // cancel on unmount
+    };
+  }, [initialMoves, runStockfishReview]);
+
+  // Manual re-run from the Analyze buttons
+  const restartReview = useCallback(() => {
+    setAnalyzing(true);
+    setAnalysisProgress(0);
+    runStockfishReview(initialMoves);
+  }, [initialMoves, runStockfishReview]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -358,11 +370,11 @@ export function GameReviewBoard({
   const counts = useMemo(() => {
     const whiteCounts: Record<MoveClassification, number> = {
       brilliant: 0, great: 0, best: 0, excellent: 0, good: 0,
-      book: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed: 0,
+      book: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed: 0, pending: 0,
     };
     const blackCounts: Record<MoveClassification, number> = {
       brilliant: 0, great: 0, best: 0, excellent: 0, good: 0,
-      book: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed: 0,
+      book: 0, inaccuracy: 0, mistake: 0, blunder: 0, missed: 0, pending: 0,
     };
     moves.slice(1).forEach((m) => {
       const target = m.color === "w" ? whiteCounts : blackCounts;
@@ -371,28 +383,16 @@ export function GameReviewBoard({
     return { whiteCounts, blackCounts };
   }, [moves]);
 
-  // Accuracy score calculation (CAPS-like, 0–100)
-  const accuracyScores = useMemo(() => {
-    let wTotal = 0, wCount = 0, bTotal = 0, bCount = 0;
-    moves.slice(1).forEach((m) => {
-      const pts: Record<MoveClassification, number> = {
-        brilliant: 100, great: 95, best: 90, excellent: 85,
-        good: 75, book: 85, inaccuracy: 55, mistake: 35, blunder: 10, missed: 15,
-      };
-      const p = pts[m.classification] ?? 60;
-      if (m.color === "w") { wTotal += p; wCount++; }
-      else { bTotal += p; bCount++; }
-    });
-    return {
-      white: wCount > 0 ? Math.round(wTotal / wCount) : 0,
-      black: bCount > 0 ? Math.round(bTotal / bCount) : 0,
-    };
-  }, [moves]);
+  // Accuracy per side: Lichess-style per-move accuracy from win% lost, averaged
+  const accuracyScores = useMemo(
+    () => ({ white: gameAccuracy(moves, "w"), black: gameAccuracy(moves, "b") }),
+    [moves]
+  );
 
   // Win probability graph
   const graphData = useMemo(() => {
     return moves.map((m) => {
-      const winPct = 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * (m.evaluation * 100))) - 1);
+      const winPct = winPercent(m.evaluation * 100);
       return { ply: m.ply, eval: m.evaluation, winPct: Math.round(winPct) };
     });
   }, [moves]);
@@ -416,8 +416,8 @@ export function GameReviewBoard({
   const blackName = metadata?.black?.name || "Black Player";
   const whiteRating = metadata?.white?.rating || 0;
   const blackRating = metadata?.black?.rating || 0;
-  const whiteAccuracy = metadata?.white?.accuracy ?? accuracyScores.white;
-  const blackAccuracy = metadata?.black?.accuracy ?? accuracyScores.black;
+  const whiteAccuracy = metadata?.white?.accuracy ?? accuracyScores.white ?? "—";
+  const blackAccuracy = metadata?.black?.accuracy ?? accuracyScores.black ?? "—";
 
   return (
     <div className="flex flex-col lg:flex-row gap-5 max-w-[1300px] mx-auto select-none">
@@ -579,7 +579,7 @@ export function GameReviewBoard({
             </button>
 
             <button
-              onClick={runStockfishReview}
+              onClick={restartReview}
               disabled={analyzing}
               className="flex items-center gap-1.5 px-3 py-1.5 chess-btn-green text-xs font-bold"
               title="Run Stockfish analysis"
@@ -692,8 +692,8 @@ export function GameReviewBoard({
                   </div>
                   <div className="text-[11px] text-[#8b8987]">
                     Move {Math.ceil(currentPly / 2)}: {currentMove?.san}
-                    {currentMove?.bestMoveSAN && currentMove?.classification !== "best" && currentMove?.classification !== "brilliant" && (
-                      <span> · Engine: <b className="text-[#81b64c]">{currentMove.bestMoveSAN}</b></span>
+                    {currentMove?.engineAlternativeSAN && (
+                      <span> · Engine preferred: <b className="text-[#81b64c]">{currentMove.engineAlternativeSAN}</b></span>
                     )}
                   </div>
                 </div>
@@ -777,7 +777,7 @@ export function GameReviewBoard({
                             }`}
                           >
                             <span>{m.san}</span>
-                            {m.classification !== "good" && m.classification !== "book" && (
+                            {m.classification !== "good" && m.classification !== "book" && m.classification !== "pending" && (
                               <span className="text-[10px] font-bold ml-1" style={{ color: active ? "#000" : meta?.color }}>
                                 {meta?.iconSymbol}
                               </span>
@@ -840,7 +840,7 @@ export function GameReviewBoard({
 
             {!analyzing && analysisProgress < 100 && (
               <button
-                onClick={runStockfishReview}
+                onClick={restartReview}
                 className="w-full py-3 chess-btn-green text-sm font-bold flex items-center justify-center gap-2"
               >
                 <Cpu size={15} />
