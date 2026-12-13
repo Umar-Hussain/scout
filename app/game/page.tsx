@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertCircle, FileText, Link2, Cpu } from "lucide-react";
 import type { GameMetadata } from "@/components/board/GameReviewBoard";
@@ -57,6 +57,8 @@ function parsePgnMetadata(pgn: string): Partial<GameMetadata> {
 
 export default function GamePage() {
   const [pgn, setPgn] = useState(DEMO_PGN);
+  // Text in the PGN box; only applied after typing pauses so the engine isn't restarted per keystroke
+  const [draftPgn, setDraftPgn] = useState(DEMO_PGN);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +79,7 @@ export default function GamePage() {
         );
         if (!res.ok) throw new Error("Could not fetch game from Lichess");
         const text = await res.text();
-        setPgn(text);
-        setMetadata(parsePgnMetadata(text));
+        loadPgn(text);
         return;
       }
 
@@ -88,8 +89,7 @@ export default function GamePage() {
         const res = await fetch(`https://api.chess.com/pub/game/${gameId}/pgn`);
         if (!res.ok) throw new Error("Could not fetch game from Chess.com");
         const text = await res.text();
-        setPgn(text);
-        setMetadata(parsePgnMetadata(text));
+        loadPgn(text);
         return;
       }
 
@@ -101,10 +101,20 @@ export default function GamePage() {
     }
   }
 
-  function handlePgnChange(text: string) {
+  function loadPgn(text: string) {
     setPgn(text);
+    setDraftPgn(text);
     setMetadata(parsePgnMetadata(text));
   }
+
+  useEffect(() => {
+    if (draftPgn === pgn) return;
+    const t = setTimeout(() => {
+      setPgn(draftPgn);
+      setMetadata(parsePgnMetadata(draftPgn));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [draftPgn, pgn]);
 
   return (
     <div className="p-4 lg:p-8 max-w-[1400px] mx-auto">
@@ -155,8 +165,8 @@ export default function GamePage() {
         <div className="bg-[#262421] rounded-xl p-4 border border-[#38352f] mb-6">
           <div className="text-xs font-bold text-white mb-2">Paste Custom PGN</div>
           <textarea
-            value={pgn}
-            onChange={(e) => handlePgnChange(e.target.value)}
+            value={draftPgn}
+            onChange={(e) => setDraftPgn(e.target.value)}
             rows={5}
             className="w-full bg-[#21201d] border border-[#38352f] rounded-lg p-2.5 text-xs text-white font-mono outline-none focus:border-[#81b64c]"
           />
@@ -191,7 +201,8 @@ export default function GamePage() {
         </div>
       )}
 
-      <GameReviewBoard pgn={pgn} metadata={metadata} />
+      {/* key: a new game remounts the board, resetting navigation and restarting the engine review */}
+      <GameReviewBoard key={pgn} pgn={pgn} metadata={metadata} />
     </div>
   );
 }
